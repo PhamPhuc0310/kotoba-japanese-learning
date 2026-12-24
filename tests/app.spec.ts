@@ -1,0 +1,93 @@
+import { expect,test } from '@playwright/test';
+const routes=['','lo-trinh','hoc','tu-vung','kanji','ngu-phap','chia-dong-tu','doc-hieu','dich-thuat','tu-luan','thi-thu','on-tap','so-loi','yeu-thich','thong-ke','cai-dat','ca-nhan'];
+test('navigation, Japanese rendering and responsive overflow',async({page})=>{
+  const errors:string[]=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  for(const route of routes){
+    await page.goto('./#/'+route);
+    await expect(page.locator('main h1')).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),route).toBeLessThanOrEqual(1);
+  }
+  await page.goto('./#/tu-vung');
+  await expect(page.locator('.flash-face [lang=ja]').first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+test('flashcard persists schedule, bookmark, activity and user preference',async({page})=>{
+  await page.goto('./#/tu-vung');
+  await page.getByRole('button',{name:'Thêm yêu thích'}).click();
+  await expect(page.getByRole('button',{name:'Bỏ yêu thích'})).toBeVisible();
+  await page.locator('.flash-surface').click();
+  await expect(page.locator('.flash-surface')).toHaveClass(/flipped/);
+  await page.getByRole('button',{name:'Nhớ',exact:true}).click();
+  await expect(page.locator('.card-meta')).toContainText('2 /');
+  await page.goto('./#/yeu-thich');
+  await expect(page.locator('.link-list a')).toHaveCount(1);
+  await page.goto('./#/');
+  await expect(page.locator('.metric').first()).toContainText('1 /');
+  await page.goto('./#/cai-dat');
+  await page.getByLabel('Furigana').selectOption('off');
+  await page.getByRole('button',{name:'Lưu cài đặt'}).click();
+  await expect(page.getByRole('status')).toHaveText('Đã lưu cài đặt.');
+  await page.reload();
+  await expect(page.getByLabel('Furigana')).toHaveValue('off');
+  await page.goto('./#/doc-hieu');
+  await expect(page.locator('.reading-passage rt')).toHaveCount(0);
+});
+test('fixed exam restores answer and flag, hides key and submits once',async({page})=>{
+  await page.goto('./#/thi-thu');
+  await page.getByRole('button',{name:'Bắt đầu đề 1'}).click();
+  await expect(page.locator('.palette button')).toHaveCount(44);
+  await expect(page.locator('.exam-question rt')).toHaveCount(0);
+  await expect(page.locator('.exam-question .incorrect,.exam-question .correct')).toHaveCount(0);
+  await page.locator('.exam-question .option').first().click();
+  await page.getByRole('button',{name:'Đánh dấu phân vân'}).click();
+  await expect(page.getByRole('button',{name:'Câu 1, đã làm, phân vân',exact:true})).toBeVisible();
+  await page.reload();
+  await expect(page.locator('.exam-question .option').first()).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('button',{name:'Đánh dấu phân vân'})).toHaveAttribute('aria-pressed','true');
+  await page.getByRole('button',{name:'Nộp bài',exact:true}).click();
+  await expect(page.getByRole('dialog')).toContainText('43 câu chưa làm');
+  await page.getByRole('button',{name:'Xác nhận nộp'}).click();
+  await expect(page.getByRole('heading',{name:'Kết quả thi thử',exact:true})).toBeVisible();
+  await page.goto('./#/thi-thu');
+  await expect(page.locator('.link-list').last().getByRole('button')).toHaveCount(1);
+});
+test('wrong answer enters mistake book and a written response supports self-assessment',async({page})=>{
+  test.skip(test.info().project.name!=='chromium-desktop','Test luồng dữ liệu dùng cùng triển khai trên mọi kích thước.');
+  await page.goto('./#/tu-vung');
+  await page.getByRole('button',{name:'Nhật → Việt'}).click();
+  await page.locator('.option').nth(1).click();
+  await expect(page.getByRole('status')).toContainText('Xem lại đáp án');
+  await page.goto('./#/so-loi');
+  await expect(page.locator('.mistake-card summary')).toContainText('1 lần sai');
+  await page.goto('./#/dich-thuat');
+  await page.getByRole('textbox',{name:'Bản dịch của bạn'}).fill('Đây là bản dịch của mình.');
+  await page.getByRole('button',{name:'Đối chiếu bài làm'}).click();
+  await expect(page.getByRole('heading',{name:'Bản dịch mẫu'})).toBeVisible();
+  await page.getByRole('checkbox').first().check();
+  await page.getByRole('button',{name:'Lưu tự đánh giá'}).click();
+  await expect(page.getByRole('status')).toContainText('Đã lưu');
+});
+test('production PWA can reload inside the app while offline',async({page,context})=>{
+  test.skip(test.info().project.name!=='chromium-desktop'&&test.info().project.name!=='webkit-mobile','Kiểm tra offline trên Chromium và WebKit.');
+  await page.goto('./#/tu-vung');
+  await page.evaluate(async()=>{await navigator.serviceWorker.ready;if(!navigator.serviceWorker.controller)await new Promise<void>(resolve=>navigator.serviceWorker.addEventListener('controllerchange',()=>resolve(),{once:true}));});
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole('heading',{name:'Từ vựng',exact:true})).toBeVisible();
+  await page.goto('./#/doc-hieu');
+  await expect(page.locator('.reading-passage')).toBeVisible();
+});
+test('answer remains saved when an expired attempt is submitted automatically',async({page})=>{
+  test.skip(test.info().project.name!=='chromium-desktop','Deadline logic uses the same implementation across browsers.');
+  await page.clock.install();
+  await page.goto('./#/thi-thu');
+  await page.getByRole('button',{name:'Bắt đầu đề 1'}).click();
+  await page.locator('.exam-question .option').first().click();
+  await expect(page.locator('.exam-question .option').first()).toHaveAttribute('aria-pressed','true');
+  await page.clock.fastForward(61*60*1000);
+  await expect(page.getByRole('heading',{name:'Kết quả thi thử'})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading',{name:'Kết quả thi thử'})).toBeVisible();
+  await expect(page.getByText(/43 câu bỏ trống/)).toBeVisible();
+});
