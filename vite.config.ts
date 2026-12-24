@@ -6,6 +6,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 export default defineConfig({
   base: process.env.KOTOBA_BASE || '/',
   build: { rollupOptions: { output: { manualChunks(id) {
+    if(id.includes('/src/content/strokes/'))return 'stroke-diagrams';
     if(id.includes('/src/content/'))return 'study-content';
     if(/node_modules\/(?:recharts|victory-vendor|d3-[^/]+|decimal\.js-light|es-toolkit)\//.test(id))return 'charts';
     if(id.includes('/node_modules/'))return 'dependencies';

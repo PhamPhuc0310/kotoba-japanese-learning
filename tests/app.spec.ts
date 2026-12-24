@@ -77,6 +77,12 @@ test('production PWA can reload inside the app while offline',async({page,contex
   await expect(page.getByRole('heading',{name:'Từ vựng',exact:true})).toBeVisible();
   await page.goto('./#/doc-hieu');
   await expect(page.locator('.reading-passage')).toBeVisible();
+  await page.goto('./#/kanji');
+  await page.getByRole('button',{name:'Luyện viết',exact:true}).click();
+  await page.getByText('Xem thứ tự nét',{exact:true}).click();
+  const diagram=page.getByRole('img',{name:/Sơ đồ thứ tự nét chữ/});
+  await expect(diagram).toBeVisible();
+  await expect.poll(()=>diagram.evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBeGreaterThan(0);
 });
 test('answer remains saved when an expired attempt is submitted automatically',async({page})=>{
   test.skip(test.info().project.name!=='chromium-desktop','Deadline logic uses the same implementation across browsers.');

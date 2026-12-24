@@ -28,7 +28,7 @@ options([...content.grammar.map(row=>row.exercise),...content.reading.flatMap(ro
 unique(examPool.map(row=>row.id),'ID câu hỏi');
 for(const row of content.kanji){
   const code=row.jp.codePointAt(0)?.toString(16).padStart(5,'0');
-  const svg=readFileSync(new URL('../public/strokes/'+code+'.svg',import.meta.url),'utf8');
+  const svg=readFileSync(new URL('../src/content/strokes/'+code+'.svg',import.meta.url),'utf8');
   const paths=svg.match(/<path\s+id="kvg:[^"]+-s\d+"/g)||[];
   assert(paths.length===row.strokes,row.id+' thứ tự nét không khớp số nét');
 }

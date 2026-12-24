@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDownToLine, ArrowRight, BarChart3, BookOpen, Bookmark, CalendarDays, Check, ChevronRight, ClipboardList, Clock3, Flame, GraduationCap, Languages, Library, RotateCcw, Sparkles, Target, Upload, Zap } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -119,6 +119,20 @@ export function Review({mode}:{mode:'due'|'mistakes'|'bookmarks'}){
   </>;
 }
 
+function OfflineStatus(){
+  const supported=import.meta.env.PROD&&'serviceWorker' in navigator;
+  const [ready,setReady]=useState(()=>supported&&Boolean(navigator.serviceWorker.controller));
+  useEffect(()=>{
+    if(!supported)return;
+    function refresh(){setReady(Boolean(navigator.serviceWorker.controller));}
+    refresh();
+    navigator.serviceWorker.addEventListener('controllerchange',refresh);
+    return ()=>navigator.serviceWorker.removeEventListener('controllerchange',refresh);
+  },[supported]);
+  if(!supported)return null;
+  return <p className={'notice '+(ready?'success':'')} aria-live="polite">{ready?'Đã tải xong nội dung học ngoại tuyến.':'Đang chuẩn bị nội dung ngoại tuyến. Hãy giữ trang mở và có kết nối cho đến khi tải xong.'}</p>;
+}
+
 export function Preferences(){
   const {data,updateSettings,exportBackup,importBackup,reset}=useStudyStore();
   const settings=data.settings;
@@ -139,7 +153,7 @@ export function Preferences(){
   return <><PageHead title="Cài đặt" description="Tuỳ chỉnh trải nghiệm học. Tiến độ được lưu trên trình duyệt này."/>
     <form key={JSON.stringify(settings)} className="panel settings-form" onSubmit={save}><h2>Hồ sơ và học tập</h2><div className="form-grid"><label>Tên hiển thị<input name="name" maxLength={48} defaultValue={settings.name} placeholder="Tên của bạn"/></label><label>Ngày thi<input required name="examDate" type="date" defaultValue={settings.examDate}/></label><label>Mục tiêu mỗi ngày (phút)<input required name="dailyMinutes" type="number" min="1" max="360" defaultValue={settings.dailyMinutes}/></label><label>Chế độ học<select name="studyMode" defaultValue={settings.studyMode}><option value="sprint">FSOFT Sprint</option><option value="long-term">Học dài hạn</option></select></label><label>Furigana<select name="furigana" defaultValue={settings.furigana}><option value="always">Hiển thị</option><option value="tap">Hiện khi nhấn</option><option value="off">Ẩn cách đọc phía trên</option></select></label><label>Giao diện<select name="theme" defaultValue={settings.theme}><option value="light">Sáng</option><option value="dark">Tối</option><option value="system">Theo thiết bị</option></select></label></div><details className="profile-fields"><summary>Hồ sơ gợi ý câu tự luận</summary><p>Nhập từ hoặc cụm từ tiếng Nhật nếu bạn muốn chèn vào câu mẫu.</p><div className="form-grid">{([['hometown','Quê quán'],['residence','Nơi sinh sống'],['university','Trường đại học'],['major','Chuyên ngành'],['interests','Sở thích'],['goals','Mục tiêu']] as const).map(([key,label])=><label key={key}>{label}<input name={key} maxLength={100} defaultValue={settings.profile[key]}/></label>)}</div></details><label className="check"><input type="checkbox" name="motion" defaultChecked={settings.motion}/> Bật hiệu ứng chuyển động</label><button className="btn primary">Lưu cài đặt</button></form>
     <section className="panel standalone"><h2>Sao lưu và khôi phục</h2><p>Dùng tệp JSON để chuyển tiến độ giữa laptop và iPhone. Các thiết bị lưu tiến độ riêng.</p><div className="toolbar"><button className="btn secondary" onClick={download}><ArrowDownToLine size={17}/> Xuất JSON</button><label className="btn secondary file-input"><Upload size={17}/> Nhập JSON<input type="file" accept=".json,application/json" onChange={e=>{setConfirm(e.target.files?.[0]||null);e.currentTarget.value='';}}/></label><button className="btn danger" onClick={()=>setConfirm('reset')}>Đặt lại dữ liệu</button></div></section>
-    <section className="panel standalone"><h2>Cài KOTOBA trên iPhone</h2><p>Trong Safari, chọn Chia sẻ → Thêm vào màn hình chính. Mở KOTOBA một lần khi có mạng để tải tài nguyên học ngoại tuyến.</p></section>
+    <section className="panel standalone"><h2>Cài KOTOBA trên iPhone</h2><p>Trong Safari, chọn Chia sẻ → Thêm vào màn hình chính. Mở KOTOBA một lần khi có mạng để tải tài nguyên học ngoại tuyến.</p><OfflineStatus/></section>
     {status&&<p className="notice standalone" role="status">{status}</p>}
     {confirm&&<div className="dialog-shade"><section className="panel dialog" role="dialog" aria-modal="true" aria-labelledby="backup-title"><h2 id="backup-title">{confirm==='reset'?'Đặt lại dữ liệu?':'Khôi phục từ bản sao lưu?'}</h2><p>{confirm==='reset'?'Cài đặt, tiến độ và lịch sử học hiện tại sẽ bị xoá.':'Dữ liệu hợp lệ trong tệp sẽ thay thế tiến độ hiện tại.'}</p><div className="toolbar"><button className="btn secondary" onClick={()=>setConfirm(null)}>Hủy</button><button className="btn danger" onClick={async()=>{try{if(confirm==='reset')await reset();else await importBackup(await confirm.text());setStatus(confirm==='reset'?'Đã đặt lại dữ liệu.':'Đã khôi phục bản sao lưu.');}catch(error){setStatus(error instanceof Error?error.message:'Không thể xử lý bản sao lưu.');}setConfirm(null);}}>Xác nhận</button></div></section></div>}
   </>;

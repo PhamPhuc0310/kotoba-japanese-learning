@@ -72,8 +72,11 @@ export function useStudyClock(enabled=true) {
     return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',visibility);flush();};
   },[add,enabled,location.pathname]);
 }
+const strokeDiagrams=import.meta.glob<string>('./content/strokes/*.svg',{eager:true,query:'?raw',import:'default'});
 export function Drawing({character}:{character:string}) {
-  const svg=import.meta.env.BASE_URL+'strokes/'+character.codePointAt(0)?.toString(16).padStart(5,'0')+'.svg';
+  const code=character.codePointAt(0)?.toString(16).padStart(5,'0');
+  const drawing=strokeDiagrams['./content/strokes/'+code+'.svg'];
+  const svg=drawing?'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(drawing):undefined;
   const canvas=useRef<HTMLCanvasElement>(null);
   const last=useRef<{x:number;y:number}|null>(null);
   useEffect(()=>{canvas.current?.getContext('2d')?.clearRect(0,0,280,280);},[character]);
