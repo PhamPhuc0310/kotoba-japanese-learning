@@ -1,0 +1,9 @@
+export type Level = 'N5' | 'N4';
+export type Example = { jp:string; reading:string; vi:string };
+export type Vocabulary = { id:string; level:Level; jp:string; reading:string; vi:string; topic:string; pos:string; example:Example };
+export type Kanji = { id:string; level:Level; jp:string; vi:string; hanViet:string; on:string; kun:string; strokes?:number; radical?:string; mnemonic:string; compounds:Example[] };
+export type Choice = { id:string; prompt:string; options:string[]; answer:number; explanation:string };
+export type Grammar = { id:string; level:Level; title:string; formula:string; meaning:string; usage:string; mistake:string; examples:Example[]; exercise:Choice };
+export type Reading = { id:string; level:Level; title:string; paragraphs:string[]; translation:string; words:{jp:string;reading:string;vi:string}[]; questions:(Choice & {evidence:number})[] };
+export type Translation = { id:string; level:Level; sentence:Example; grammar:string; words:{jp:string;reading:string;vi:string}[]; checklist:string[] };
+export type Writing = { id:string; level:Level; prompt:Example; samples:Example[]; grammar:string; keywords:string[]; checklist:string[] };
